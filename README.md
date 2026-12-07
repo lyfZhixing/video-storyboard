@@ -50,6 +50,17 @@ scripts/vasr.sh -i in.mp4 -o asr --plan plan.json --lang zh
 的工程实践蒸馏出的**跨 agent 方法论 + 独立脚本实现**：插件是带缓存、DP 装箱、ASR/OCR、
 宿主附件直出的引擎；本 skill 是任何 agent 都能跑的最小工程版。装了插件时优先用插件。
 
+## 发布
+
+打 tag（如 `v0.1.0`）会触发 `.github/workflows/release.yml`，自动构建并上传到 GitHub Releases：
+
+- `video-storyboard-<版本>.zip`
+- `video-storyboard-<版本>.tgz`
+- `video-storyboard-<版本>.tar.gz`
+- `SHA256SUMS.txt`
+
+解压后把 `video-storyboard-<版本>/` 整个目录放进对应 agent 的 skills 目录即可。
+
 ## License
 
 Apache-2.0。脚本与文档为本仓库原创；方法论参考上游项目（同为 Apache-2.0）。

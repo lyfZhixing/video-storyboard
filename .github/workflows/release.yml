@@ -1,0 +1,48 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build archives
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          V="${VERSION#v}"
+          P="video-storyboard-${V}"
+          mkdir -p dist
+          git archive --format=zip    --prefix="${P}/" -o "dist/${P}.zip"    "${VERSION}^{commit}"
+          git archive --format=tgz    --prefix="${P}/" -o "dist/${P}.tgz"    "${VERSION}^{commit}"
+          git archive --format=tar.gz --prefix="${P}/" -o "dist/${P}.tar.gz" "${VERSION}^{commit}"
+          ( cd dist && sha256sum ./* > SHA256SUMS.txt && cat SHA256SUMS.txt )
+          ls -la dist
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "${VERSION}" >/dev/null 2>&1; then
+            gh release delete "${VERSION}" --yes || true
+          fi
+          gh release create "${VERSION}" dist/* \
+            --title "video-storyboard ${VERSION}" \
+            --notes "video-storyboard ${VERSION}
+
+          - video-storyboard-<ver>.zip / .tgz / .tar.gz：解压后把目录放进 agent 的 skills 目录（DSH: \$DSH_HOME/skills/）
+          - SHA256SUMS.txt：校验
+          - 用法与脚本说明见 README.md"
