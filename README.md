@@ -1,66 +1,31 @@
-# video-storyboard
+# video-storyboard · `gemini` 分支（纯文本版）
 
-> 把视频 / 录屏 / 教程变成「可引用的分镜图 + 带秒数清单」的 agent 技能（skill）。
-> 不需要任何插件：`SKILL.md` + 6 个脚本（bash + ffmpeg，工程模式加 python3）。
+`main` 分支是**工程版**：`scripts/` 下有 8 个 `.sh` / `.py` 可执行脚本。
+本分支是给**不支持加载/运行可执行文件的 skill 环境**（Gemini Gem / Spark / 纯聊天）准备的**纯文本变体**：
 
-一个 10 分钟的视频，逐帧看是 600 张图；本技能把它压成几张带编号的宫格图 + 一张
-`plan.json`（每格精确起止秒、切点数、档位、token），先看清单定位，再按格抽全分辨率帧看小字。
-
-## 安装（任意 agent）
-
-- **DSH**：把目录放到 `$DSH_HOME/skills/video-storyboard/`（本仓库根目录整体复制即可）。
-- **Claude Code**：复制到 `~/.claude/skills/video-storyboard/`。
-- **Codex**：复制到 `~/.codex/skills/video-storyboard/`。
-- **其他**：把 `SKILL.md` 当说明书，脚本直接调用即可。
-
-## 依赖
-
-| 依赖 | 用途 | 必需 |
-|---|---|---|
-| `ffmpeg` + `ffprobe`（含 libfreetype 最好） | 扫描 / 取帧 / 拼图 / 字幕带 | 是 |
-| `python3`（仅标准库） | `vplan.py` 规划、`vzoom.sh` 解析 plan、`vasr.sh` 写 SRT | 工程模式 |
-| 任一 ASR 后端 | 台词/字幕：faster-whisper / openai-whisper / whisper.cpp / OpenAI 兼容 API | 要台词时 |
-
-## 脚本
-
-| 脚本 | 作用 |
+| 文件 | 说明 |
 |---|---|
-| `scripts/vprobe.sh` | 元数据（时长/分辨率/音轨/字幕轨），零图片 token |
-| `scripts/vscan.sh` | 切点秒数列表（ffmpeg scene 分数） |
-| `scripts/vplan.py` | 规划：切点 → 一帧=一镜头 → 档位=切点密度 → 行装箱 → token 预算 → `plan.json` |
-| `scripts/vsheet.sh` | 采样帧 → 带时间码宫格图 + 格号清单（`--times` 可接 `vplan` 的采样点） |
-| `scripts/vzoom.sh` | 按 `plan.json` 的 cell 号抽全分辨率帧（看小字/核对引用） |
-| `scripts/vframe.sh` | 任意时间点抽全分辨率帧 |
-| `scripts/vsubs.sh` | 硬字幕条带堆叠成一张竖长图 |
-| `scripts/vasr.sh` | 台词链路：抽音轨 → ASR → SRT → 按 cell 对齐成 `cells.md` |
+| `SKILL.md` | 纯文本技能说明：七步命令全部内联，无需任何脚本即可照做 |
+| `video-storyboard.gemini.md` | **单文件版**：SKILL 正文 + 全部脚本源码，贴一个文件就够 |
+| `references/*.txt` | 工程版脚本原文（`.sh.txt` / `.py.txt`），去掉 `.txt` 即可执行 |
 
-## 快速开始
+本分支**没有** `scripts/`、`.github/` 等可执行或 CI 文件，压缩包里不会出现 `.sh` / `.py`。
+
+## 在 Gemini / Spark 里用
+
+1. 打开 Gem / 技能的编辑页，把 `SKILL.md` 全文粘进"指令 / Instructions"。
+2. 需要完整脚本时，把 `references/xxx.txt` 一起放进知识/附件（纯文本可读）。
+3. 纯聊天模式**不能执行命令**：让模型把命令块输出给你，本地跑完把结果（图/清单/SRT）贴回去，再让模型解读。
+
+## 若环境允许执行
 
 ```bash
-scripts/vprobe.sh -i in.mp4
-python3 scripts/vplan.py -i in.mp4 -o plan.json --times times.txt
-scripts/vsheet.sh -i in.mp4 -o sheet-001.png --times times.txt -c 4 -w 560
-python3 scripts/vzoom.sh -i in.mp4 -p plan.json --cell 12 -w 1920
-scripts/vasr.sh -i in.mp4 -o asr --plan plan.json --lang zh
+cp references/vplan.py.txt /tmp/vplan.py
+python3 /tmp/vplan.py -i in.mp4 -o plan.json --times times.txt
+bash references/vsheet.sh.txt -i in.mp4 -o sheet.png --times times.txt -c 4 -w 560
 ```
 
-## 和 dsh-video-storyboard 插件的关系
+## 与 main 分支的关系
 
-本仓库是从插件（[SAOS-3624/dsh-video-storyboard](https://github.com/SAOS-3624/dsh-video-storyboard)）
-的工程实践蒸馏出的**跨 agent 方法论 + 独立脚本实现**：插件是带缓存、DP 装箱、ASR/OCR、
-宿主附件直出的引擎；本 skill 是任何 agent 都能跑的最小工程版。装了插件时优先用插件。
-
-## 发布
-
-打 tag（如 `v0.1.0`）会触发 `.github/workflows/release.yml`，自动构建并上传到 GitHub Releases：
-
-- `video-storyboard-<版本>.zip`
-- `video-storyboard-<版本>.tgz`
-- `video-storyboard-<版本>.tar.gz`
-- `SHA256SUMS.txt`
-
-解压后把 `video-storyboard-<版本>/` 整个目录放进对应 agent 的 skills 目录即可。
-
-## License
-
-Apache-2.0。脚本与文档为本仓库原创；方法论参考上游项目（同为 Apache-2.0）。
+同一套方法论与脚本；`gemini` 分支只是把可执行文件改成文本承载，方便"只收文本"的加载器。
+需要自动化/缓存/大批量时用 `main`（或 Release 包）。
