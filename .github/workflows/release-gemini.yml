@@ -1,0 +1,54 @@
+name: release-gemini
+
+on:
+  push:
+    tags: ["v*-gemini"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要发布的 tag（如 v0.1.0-gemini）"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Build zip (纯文本，剔除 .github)
+        env:
+          VERSION: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          V="${VERSION#v}"
+          P="video-storyboard-${V}"
+          mkdir -p "pkg/${P}" dist
+          git archive HEAD | tar -x -C "pkg/${P}"
+          rm -rf "pkg/${P}/.github"
+          ( cd pkg && zip -rq "../dist/${P}.zip" "${P}" )
+          ( cd dist && sha256sum ./* > SHA256SUMS.txt && cat SHA256SUMS.txt )
+          echo '--- zip listing'
+          unzip -l "dist/${P}.zip"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "${VERSION}" >/dev/null 2>&1; then
+            gh release delete "${VERSION}" --yes || true
+          fi
+          gh release create "${VERSION}" dist/* \
+            --title "video-storyboard ${VERSION} (Gemini 纯文本版)" \
+            --notes "Gemini / Spark 纯文本版 skill：**不含任何 .py/.sh**，脚本以文本收录在 references/*.txt，另有单文件版 video-storyboard.gemini.md。
+
+          - video-storyboard-${VERSION#v}.zip：解压后把目录放进 Gemini Gem 的知识/指令区（或任意 skills 目录）
+          - SHA256SUMS.txt：校验
+          - 说明见 README.md"
